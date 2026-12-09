@@ -2,7 +2,7 @@
 Electrical layout of three PV module architectures (portrait view, front side)
 
   A    Full-cell module, standard           : 6 x 10 cells, 3 substrings (2/2/2 columns)
-  B    Full-cell module, unbalanced         : 8 x 10 cells, 3 substrings (2/4/2 columns)
+  B    Full-cell module, unbalanced         : 8 x 12 cells, 3 substrings (2/4/2 columns)
   C/D  Half-cell module, butterfly design   : 6 x 20 half-cells, top and bottom halves
                                               mirrored and connected in parallel,
                                               bypass diodes on the centre line
@@ -136,8 +136,8 @@ def diode_v(ax, x, y, s=0.42, cathode_up=True):
 
 
 # ---------------------------------------------------- full-cell module
-def full_cell(ax, group_sizes, label, name):
-    n, rows = sum(group_sizes), 10
+def full_cell(ax, group_sizes, label, name, rows=10):
+    n = sum(group_sizes)
     dx, dy = MODULE_W / n, MODULE_H / rows
     cells(ax, n, rows, dx, dy, 0.0)
     col_x = [dx * (i + 0.5) for i in range(n)]
@@ -267,7 +267,7 @@ def draw(path, include_matrix=False, *, text_scale=1.0, panel_labels=True, title
     else:
         fig, axes = plt.subplots(1, 3, figsize=(14, 7.6), gridspec_kw={"wspace": 0.05})
     full_cell(axes[0], [2, 2, 2], "A", "Full-cell module\n(standard)")
-    full_cell(axes[1], [2, 4, 2], "B", "Full-cell module\n(unbalanced substrings)")
+    full_cell(axes[1], [2, 4, 2], "B", "Full-cell module\n(unbalanced substrings)", rows=12)
     half_cell(axes[2], [2, 2, 2], "C/D", "Half-cell module\n(butterfly design)")
     for label, ax in zip("ABC", axes):
         for text in ax.texts:

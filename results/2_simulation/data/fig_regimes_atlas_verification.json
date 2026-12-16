@@ -1,0 +1,60 @@
+{
+  "width_mm": 183.0,
+  "height_mm": 112.0,
+  "png_dpi": 600,
+  "atlas_panels": 16,
+  "saved_states_plotted": 800,
+  "atlas_column_modules": [
+    "YINGLI",
+    "SUNPOWER",
+    "JASOLAR",
+    "LONGI"
+  ],
+  "atlas_row_configurations": [
+    {
+      "shape": "rectangle",
+      "orientation": "portrait"
+    },
+    {
+      "shape": "rectangle",
+      "orientation": "landscape"
+    },
+    {
+      "shape": "triangle",
+      "orientation": "portrait"
+    },
+    {
+      "shape": "triangle",
+      "orientation": "landscape"
+    }
+  ],
+  "atlas_cell_size_mm": [
+    38.5,
+    20.7
+  ],
+  "atlas_gaps_mm": [
+    2.5,
+    2
+  ],
+  "contour_levels_percent": [
+    5,
+    15,
+    35,
+    45,
+    60,
+    80
+  ],
+  "contour_key_y_mm": 108.5,
+  "contour_key_centre_x_mm": 99.25,
+  "palette": {
+    "0": "#e5effa",
+    "1": "#EEBBDD",
+    "2": "#ded9f0"
+  },
+  "source_metrics_recalculated": false,
+  "source": "results\\2_simulation\\data\\resilience_states.csv",
+  "source_sha256": "6bbd2ee9404f9b991750fce98f28a6d08325b0e89b1cc6fbe607acd5ca463fa6",
+  "preexisting_exports_unchanged": 101,
+  "pdf_sha256": "e12822bb3bc5f9dd780aa39bf04730d5949059e4fa6d2b6a057088aeea3f47f2",
+  "png_sha256": "4025e294861088f8c7fcc828e459e4ae0ce4efeb0389382c2885fe938776e0a6"
+}

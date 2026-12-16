@@ -68,30 +68,32 @@ Made by hand: the annotated Soiling-images source montage, bishop-circuit,
 simulation_framework and spectral_current_final. The soiling montage is reused
 without retouching by `soilspice/fig_soiling.py` in the combined figure.
 
-`python Nature-builder-panel.py` assembles soiling photographs, electrical layouts
-(without matrix panel E) and the simulation framework into
-`results/1_validation/fig_soiling_layout_framework.pdf` and `.png`.
-The existing photographic views form panel a at upper left; electrical layouts
-form panel b at upper right, and the framework spans the bottom (panel c).
+`python Nature-builder-panel.py` creates three separate figures in `results/1_validation/`
+(PDF, vectors retained; PNG 600 dpi; no panel letters):
+`fig_soiling_photos` (183 × 71 mm), the arched and rectangular dust-band photographs side by side;
+`fig_electrical_layouts` (89 × 47 mm, single column, PNG 1000 dpi), electrical layouts A, B and C side by side
+(text 7 pt, letters 8 pt bold, wires 0.6 pt; without matrix panel E); and
+`fig_simulation_framework` (183 × 65 mm), the simulation framework.
 The original annotated photographs are clipped from `data/figure_assets/Soiling-images.png`;
-no photograph content is synthesised or retouched. Use `--without-photos` to
-reproduce the previous two-panel layout.
+no photograph content is synthesised or retouched. Use `--combined` for the previous single
+183 × 148 mm three-panel figure `fig_soiling_layout_framework`, and `--without-photos` for the older two-panel layout.
 The source framework is kept in `data/figure_assets/`; the electrical layouts are regenerated
-by `soilspice/schematics.py`. PDF panels remain vector in the assembled figure (183 × 148 mm).
+by `soilspice/schematics.py`.
 
 `python Nature-builder-panel.py --framework-only` exports the simulation framework alone
 to `results/1_validation/fig_simulation_framework.pdf` (vector) and `.png` (600 dpi),
 at 183 mm wide with 3 mm margins and no outer panel letter.
 
-`python Nature-builder-validation.py` creates `results/1_validation/fig_validation_panel.pdf` and `.png`:
-rectangle I-V curves across the top (a), curve errors at bottom left (b), and model comparison at bottom right (c).
-The saved results are redrawn in compact formats to fit a 183 × 170 mm figure,
-with matching bottom panels, 11 pt bold panel letters and vector plots.
+`python Nature-builder-validation.py` creates three separate figures in `results/1_validation/` (PDF vector, PNG 600 dpi, no panel letters):
+`fig_validation_iv` (183 mm wide), rectangle I-V curves measured against SPICE;
+`fig_validation_errors` (single column), nRMSE and nMBE of the curves; and
+`fig_validation_models` (single column), predicted against measured P_mp loss for the optical assumption and SPICE.
+They are redrawn from the saved results.
 
-`python Nature-builder-regimes.py` creates `results/2_simulation/fig_regimes_panel.pdf` and `.png`
-at 183 × 170 mm: an integrated response map above (a), shared legends, and an atlas below (b)
-with modules in rows and band configurations in columns. The drawing code is `soilspice/fig_regimes.py`.
-It uses the saved `resilience_states.csv`; the standalone map and atlas retain their existing layout.
+`python Nature-builder-regimes.py` creates two separate figures in `results/2_simulation/` (PDF and PNG):
+`fig_regimes_map` (89 × 94.5 mm, single column), the response map with a compact key above it (regimes, module colours, band configurations), and
+`fig_regimes_atlas` (183 × 112 mm), the atlas with modules in columns, band configurations in rows and power-loss contours.
+The drawing code is `soilspice/fig_regimes.py`. It uses the saved `resilience_states.csv`; other figures are left unchanged.
 
 `optical_loss_modules_grid` shows positive power losses, mean curves in 1 % optical-loss
 bins and min–max envelopes. The Y-axis label includes the definition
@@ -186,9 +188,12 @@ cash flows, equivalent annual costs, per-configuration and median totals,
 verification, and Results/Methods/caption text. Raw robot `cost`/`cost_u`
 remain energy-loss costs only; ownership is added once for the comparison.
 
-`python Nature-builder-economics.py` rebuilds the main Fig. 8. For the
+`python Nature-builder-economics.py` writes four separate 183 mm wide figures in PH15mm
+(PDF vector, PNG 600 dpi): `fig_design_panel` (design levers, a–d), `fig_cleaning_panel`
+(cleaning, a–c), `fig_energy_curves` (energy lost against band height, a–c) and
+`fig_energy_loss_maps` (energy-loss maps, a–c). For the no-residual cleaning
 alternative, use `--cleaning-figure results/4_economics/total_scenarios/PH15mm/fig_cleaning_without_residual.pdf
---output results/4_economics/total_scenarios/PH15mm/fig_design_cleaning_panel_without_residual`.
+--cleaning-output results/4_economics/total_scenarios/PH15mm/fig_cleaning_panel_without_residual`.
 Other rainfall scenario exports are not refreshed by this targeted command.
 
 ### Yingli irradiance-dependent shunt comparison

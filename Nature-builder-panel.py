@@ -1,9 +1,14 @@
-"""Compose soiling photographs, electrical layouts and the simulation framework.
+"""Draw soiling photographs, electrical layouts and the simulation framework.
 
 Run from the repository: python Nature-builder-panel.py
-Writes a 183 × 148 mm PDF (retaining source vectors) and a 600 dpi PNG.
-The legacy --without-photos layout retains its 183 × 170 mm page.
-Use --framework-only for a standalone framework PDF and 600 dpi PNG.
+By default writes three separate figures to results/1_validation/,
+each as a PDF (source vectors retained) and a 600 dpi PNG, without panel letters:
+- fig_soiling_photos:        the two soiling photographs side by side.
+- fig_electrical_layouts:    electrical layouts A, B and C side by side, single column (89 × 47 mm, PNG 1000 dpi).
+- fig_simulation_framework:  the simulation framework.
+Use --combined for the previous single 183 × 148 mm three-panel figure,
+--without-photos for the legacy 183 × 170 mm two-panel layout,
+and --framework-only for the framework alone.
 """
 import argparse
 import importlib.util
@@ -149,6 +154,8 @@ def main():
                         help="Reproduce the previous two-panel layout without photographs")
     layout.add_argument("--framework-only", action="store_true",
                         help="Export only the simulation framework as PDF and PNG")
+    layout.add_argument("--combined", action="store_true",
+                        help="Write the previous single three-panel figure instead of three separate figures")
     args = parser.parse_args()
     if not args.framework.is_file():
         parser.error(f"Source figure not found: {args.framework}")
@@ -174,8 +181,16 @@ def main():
     framework_panel = config.CH1_DIR / "data" / "simulation_framework_panel.pdf"
     framework_without_step_labels(args.framework, framework_panel)
     args.output.parent.mkdir(parents=True, exist_ok=True)
-    if not args.without_photos:
+    if args.combined:
         fig_soiling.draw(args.photos, electrical_panel.with_suffix(".pdf"), framework_panel, args.output)
+        return
+    if not args.without_photos:
+        out = args.output.parent
+        if not args.photos.is_file():
+            parser.error(f"Photographs not found: {args.photos}")
+        fig_soiling.draw_photos(args.photos, out / "fig_soiling_photos")
+        schematics.draw_column(out / "fig_electrical_layouts")
+        standalone_framework(framework_panel, out / "fig_simulation_framework")
         return
 
     # Reuse the repository's PDF/raster compositor, with a layout specific to

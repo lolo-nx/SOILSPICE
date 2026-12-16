@@ -1,0 +1,49 @@
+{
+  "width_mm": 89.0,
+  "height_mm": 94.5,
+  "png_dpi": 600,
+  "scatter_points_plotted": 800,
+  "scatter_points_clipped": 0,
+  "scatter_limits_percent": {
+    "voltage": [
+      -22,
+      75
+    ],
+    "current": [
+      -13,
+      103
+    ]
+  },
+  "loss_convention": "(clean - soiled) / clean; stored changes negated for display",
+  "configuration_legend_labels": [
+    "Rectangle, portrait",
+    "Rectangle, landscape",
+    "Triangle, portrait",
+    "Triangle, landscape"
+  ],
+  "module_legend_labels": [
+    "Yingli (n-Si)",
+    "SunPower (IBC)",
+    "JA Solar (TOPCon)",
+    "LONGi (HIBC)"
+  ],
+  "response_map_box_mm": [
+    15,
+    22,
+    70,
+    62
+  ],
+  "voltage_boundary_percent": -15.0,
+  "current_tolerance_percent": 3.0,
+  "palette": {
+    "0": "#e5effa",
+    "1": "#EEBBDD",
+    "2": "#ded9f0"
+  },
+  "source_metrics_recalculated": false,
+  "source": "results\\2_simulation\\data\\resilience_states.csv",
+  "source_sha256": "6bbd2ee9404f9b991750fce98f28a6d08325b0e89b1cc6fbe607acd5ca463fa6",
+  "preexisting_exports_unchanged": 101,
+  "pdf_sha256": "0a800f169f8ba07803ce8eed71b246bb6e57b7a9b7d8bab7c138d907b386d2a5",
+  "png_sha256": "48cd7d3f0f79a1fc8327611a267642966dc7b736d5a6126ea0e93fe6314a7a78"
+}

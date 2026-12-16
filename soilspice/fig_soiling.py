@@ -106,3 +106,53 @@ def draw(photo, electrical, framework, output):
         r"The illustration is schematic and not to scale. "
         r"Band height $h$ is measured from the lower module edge." + "\n")
     print(f"Saved {output.with_suffix('.pdf')} and .png ({WIDTH_MM:g} × {HEIGHT_MM:g} mm)")
+
+
+# Crops of the two views in the original 1308 × 522 montage: only its outer
+# borders and separator are removed; annotations and insets are kept.
+PHOTO_CLIPS_PX = [(20, 27, 645, 494), (650, 27, 1278, 494)]
+
+
+def draw_photos(photo, output, *, width_mm=183.0, margin_mm=3.0, gap_mm=3.0):
+    """Both soiling photographs side by side, unretouched, as a standalone PDF and 600 dpi PNG."""
+    output = Path(output)
+    digest = hashlib.sha256(Path(photo).read_bytes()).hexdigest()
+    with pymupdf.open(photo) as image_doc:
+        photo_pdf = image_doc.convert_to_pdf()
+    photo_width = (width_mm - 2 * margin_mm - gap_mm) / 2
+    heights = [photo_width * (y1 - y0) / (x1 - x0) for x0, y0, x1, y1 in PHOTO_CLIPS_PX]
+    height_mm = max(heights) + 2 * margin_mm
+    info = []
+    with pymupdf.open("pdf", photo_pdf) as photographs, pymupdf.open() as doc:
+        page = doc.new_page(width=width_mm * MM, height=height_mm * MM)
+        source = photographs[0].rect
+        for k, (crop, height) in enumerate(zip(PHOTO_CLIPS_PX, heights)):
+            x0, y0, x1, y1 = crop
+            clip = pymupdf.Rect(x0 / 1308 * source.width, y0 / 522 * source.height,
+                                x1 / 1308 * source.width, y1 / 522 * source.height)
+            left = margin_mm + k * (photo_width + gap_mm)
+            page.show_pdf_page(_rect(left, margin_mm, photo_width, height), photographs, 0, clip=clip)
+            info.append(dict(source_crop_pixels=crop, width_mm=photo_width,
+                             effective_dpi=round((x1 - x0) / (photo_width / 25.4))))
+        doc.save(output.with_suffix(".pdf"), garbage=3, deflate=True)
+        page.get_pixmap(dpi=600).save(output.with_suffix(".png"))
+    if hashlib.sha256(Path(photo).read_bytes()).hexdigest() != digest:
+        raise ValueError(f"Source changed during composition: {photo}")
+    print(f"Saved {output.with_suffix('.pdf')} and .png ({width_mm:g} × {height_mm:.1f} mm)")
+    return dict(width_mm=width_mm, height_mm=round(height_mm, 2), photos=info,
+                photo_content_retouched=False, source_sha256=digest)
+
+
+def draw_vector(source, output, *, width_mm=183.0, margin_mm=3.0):
+    """One vector panel alone, trimmed to its drawing, at the given width with uniform margins."""
+    output = Path(output)
+    with pymupdf.open(source) as panel, pymupdf.open() as doc:
+        clip = _bounds(panel[0])
+        inner = width_mm - 2 * margin_mm
+        height_mm = inner * clip.height / clip.width + 2 * margin_mm
+        page = doc.new_page(width=width_mm * MM, height=height_mm * MM)
+        page.show_pdf_page(_rect(margin_mm, margin_mm, inner, height_mm - 2 * margin_mm), panel, 0, clip=clip)
+        doc.save(output.with_suffix(".pdf"), garbage=3, deflate=True)
+        page.get_pixmap(dpi=600).save(output.with_suffix(".png"))
+    print(f"Saved {output.with_suffix('.pdf')} and .png ({width_mm:g} × {height_mm:.1f} mm)")
+    return dict(width_mm=width_mm, height_mm=round(height_mm, 2))

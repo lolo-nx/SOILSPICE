@@ -14,7 +14,7 @@ from matplotlib.path import Path
 
 from . import modules, plots, resilience
 from .analysis import REGIME_DI_PCT, REGIME_DV_PCT, REGIME_NAMES
-from .style import LETTER_KW, ORDER, ORIENTATIONS, STYLE
+from .style import LETTER_KW, ORDER, ORIENTATIONS, PRETTY, STYLE, TECH
 
 # optical_loss_grid: (orientation, shape, colour, marker)
 RECTANGLE_MARKER = Path([(-1, -0.65), (1, -0.65), (1, 0.65), (-1, 0.65), (-1, -0.65)],
@@ -355,6 +355,87 @@ def average_power_windows_horizontal(metrics, path, windows=resilience.PAN_WINDO
             box = text.get_window_extent(renderer)
             if box.x0 < 0 or box.y0 < 0 or box.x1 > fig.bbox.width or box.y1 > fig.bbox.height:
                 raise ValueError(f"Text clipped in horizontal power figure: {text.get_text()}")
+        path.parent.mkdir(parents=True, exist_ok=True)
+        fig.savefig(path.with_suffix(".pdf"))
+        fig.savefig(path.with_suffix(".png"), dpi=600)
+        plt.close(fig)
+    return ordered.reset_index()
+
+
+VERTICAL_POWER_MM = (72.0, 167.0)
+
+
+def average_power_windows_vertical(metrics, path, windows=resilience.PAN_WINDOWS):
+    """Single-column version of the horizontal table: configurations in rows grouped by module,
+    S_ref windows in columns, colour bar on top and configuration key below. Values unchanged."""
+    keys = [(name, shape, orientation) for name in ORDER for shape, orientation in CONFIGS]
+    selected = metrics[metrics.module.isin(ORDER)]
+    if len(selected) != 16 or selected.duplicated(["module", "shape", "orientation"]).any():
+        raise ValueError("Expected exactly 16 module/shape/orientation configurations")
+    cols = [f"P_an_S_0to{w:g}" for w in windows]
+    ordered = selected.set_index(["module", "shape", "orientation"]).loc[keys, cols]
+    values = ordered.to_numpy(float)
+    if not np.isfinite(values).all():
+        raise ValueError("All saved average-power values must be finite")
+    cmap = _average_power_colormap()
+    norm = Normalize(vmin=.5, vmax=1.)
+    W, H = VERTICAL_POWER_MM
+    def rect(x, y, w, h):                      # mm from the top-left corner
+        return [x / W, 1 - (y + h) / H, w / W, h / H]
+    ax_x, ax_y, ax_w, ax_h = 18.5, 13.0, 51.0, 136.0
+    with plt.rc_context({**STYLE, "xtick.labelsize": 6.5, "ytick.labelsize": 6.5}):
+        fig = plt.figure(figsize=(W / 25.4, H / 25.4))
+        ax = fig.add_axes(rect(ax_x, ax_y, ax_w, ax_h))
+        im = ax.pcolormesh(np.arange(len(windows) + 1) - .5, np.arange(17) - .5, values,
+                           cmap=cmap, norm=norm, shading="flat", edgecolors="none", linewidth=0)
+        for (i, j), value in np.ndenumerate(values):
+            label = f"{value:.2f}" if value >= .995 else f"{value:.2f}"[1:]
+            ax.text(j, i, label, ha="center", va="center", fontsize=6.5, color="black")
+        ax.set(xlim=(-.5, len(windows) - .5), ylim=(15.5, -.5))
+        ax.set_yticks([])
+        ax.set_xticks(range(len(windows)))
+        ax.set_xticklabels([f"{w:g}" for w in windows])
+        ax.set_xlabel(r"Window $[0,S_{\mathrm{ref}}]$, $S_{\mathrm{ref}}$ [%]", labelpad=3)
+        ax.tick_params(length=0, pad=3)
+        ax.spines["top"].set_visible(True)
+        ax.spines["right"].set_visible(True)
+        for i, (_, shape, orientation) in enumerate(keys):
+            ax.plot(-.06, i, transform=ax.get_yaxis_transform(), clip_on=False,
+                    ls="none", marker=SHAPE_MARKER[shape], ms=4, mew=.65,
+                    mec="0.25", mfc="none" if orientation == "portrait" else "0.25")
+        for group, name in enumerate(ORDER):
+            if group:
+                ax.axhline(group * 4 - .5, color="black", lw=.8)
+            ax.text(-.15, group * 4 + 1.5, f"{PRETTY[name]}\n({TECH[name]})",
+                    transform=ax.get_yaxis_transform(), ha="center", va="center", rotation=90,
+                    fontsize=6.5, fontweight="bold", linespacing=1.1)
+        cax = fig.add_axes(rect(ax_x, 7.5, ax_w, 2.4))
+        cb = fig.colorbar(im, cax=cax, orientation="horizontal", ticks=np.linspace(.5, 1, 6))
+        cb.solids.set_rasterized(False)
+        cb.solids.set_edgecolor("face")
+        cb.ax.xaxis.set_ticks_position("top")
+        cb.ax.xaxis.set_label_position("top")
+        cb.ax.tick_params(labelsize=6.5, length=2, pad=1.5)
+        cb.outline.set_linewidth(.5)
+        # Label to the left of the bar, so it never overlaps the tick values above it.
+        fig.text((ax_x - 1.5) / W, 1 - (7.5 + 1.2) / H, r"$P_{\mathrm{an},S}$ [–]",
+                 ha="right", va="center", fontsize=7)
+        # Configuration key: one explicit label per symbol, 2 x 2, centred under the table.
+        handles = [Line2D([], [], ls="none", marker=SHAPE_MARKER[shape], ms=4, mew=.65,
+                          mec="0.25", mfc="none" if orientation == "portrait" else "0.25",
+                          label=f"{shape.capitalize()}, {orientation}") for shape, orientation in CONFIGS]
+        legend = fig.legend(handles=handles, loc="upper center", ncol=2,
+                            bbox_to_anchor=((ax_x + ax_w / 2) / W, 1 - (ax_y + ax_h + 9.5) / H), bbox_transform=fig.transFigure,
+                            fontsize=6.3, frameon=False, borderpad=0, handletextpad=.3,
+                            columnspacing=1.0, handlelength=1.0, labelspacing=.45)
+        np.testing.assert_array_equal(np.asarray(im.get_array()).reshape(values.shape), values)
+        fig.canvas.draw()
+        renderer = fig.canvas.get_renderer()
+        for text in [*ax.texts, *ax.get_xticklabels(), ax.xaxis.label, *fig.texts,
+                     *cb.ax.get_xticklabels(), *legend.get_texts()]:
+            box = text.get_window_extent(renderer)
+            if box.x0 < 0 or box.y0 < 0 or box.x1 > fig.bbox.width or box.y1 > fig.bbox.height:
+                raise ValueError(f"Text clipped in vertical power figure: {text.get_text()}")
         path.parent.mkdir(parents=True, exist_ok=True)
         fig.savefig(path.with_suffix(".pdf"))
         fig.savefig(path.with_suffix(".png"), dpi=600)

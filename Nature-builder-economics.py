@@ -1,7 +1,11 @@
-"""Stack the reference design-lever and cleaning figures as a vector Nature panel.
+"""Reference economics figures (RH = 15 mm/event) as separate vector Nature figures.
 
 Run: python Nature-builder-economics.py
-Only RH=15 mm/event: 183 × 170 mm PDF and 600 dpi PNG, panels a--g.
+Writes to results/4_economics/total_scenarios/PH15mm/ (PDF vector, PNG 600 dpi), each 183 mm wide:
+- fig_design_panel:    design levers, panels a-d (from fig_design_levers.pdf).
+- fig_cleaning_panel:  cleaning strategies, panels a-c (from fig_cleaning.pdf).
+- fig_energy_curves:   energy lost against band height per site, panels a-c.
+- fig_energy_loss_maps: energy-loss maps in (f, h) per site, panels a-c.
 Existing standalone figures, numerical results and physical models are untouched.
 """
 import argparse
@@ -44,72 +48,67 @@ def source_without_letters(path, expected):
     return doc, letters
 
 
+def compose(path, expected, output, protected_outputs):
+    """One source figure at 183 mm wide, letters redrawn in 9 pt bold, restarting at a."""
+    doc, letters = source_without_letters(path, expected)
+    width = (WIDTH_MM - 2 * MARGIN_MM) * MM
+    height = width * doc[0].rect.height / doc[0].rect.width
+    result = pymupdf.open()
+    page = result.new_page(width=WIDTH_MM * MM, height=height + 2 * MARGIN_MM * MM)
+    x = y = MARGIN_MM * MM
+    page.show_pdf_page(pymupdf.Rect(x, y, x + width, y + height), doc, 0, keep_proportion=True)
+    scale = width / doc[0].rect.width
+    for k, span in enumerate(letters):
+        page.insert_text((x + span["origin"][0] * scale, y + span["origin"][1] * scale),
+                         "abcdefg"[k], fontname="hebo", fontsize=LABEL_PT)
+    output.parent.mkdir(parents=True, exist_ok=True)
+    result.save(output.with_suffix(".pdf"), garbage=4, deflate=True)
+    page.get_pixmap(dpi=DPI, alpha=False).save(output.with_suffix(".png"))
+    assert not page.get_images(), "The figure PDF must remain entirely vector"
+    labels = [sp["text"] for block in page.get_text("dict")["blocks"]
+              for line in block.get("lines", []) for sp in line["spans"]
+              if sp["text"] in tuple("abcdefg") and "bold" in sp["font"].lower()]
+    assert labels == list("abcdefg"[:len(expected)]), labels
+    size = (WIDTH_MM, round(page.rect.height / MM, 1))
+    doc.close(); result.close()
+    protected_outputs.update({output.with_suffix(".pdf"), output.with_suffix(".png")})
+    print(f"Saved {output}.pdf and .png ({size[0]:g} × {size[1]:g} mm, {DPI} dpi).")
+    return dict(source=str(path.relative_to(config.REPO_DIR)), sha256=digest(path),
+                output=str(output.relative_to(config.REPO_DIR)), width_mm=size[0], height_mm=size[1])
+
+
 def main():
+    import pandas as pd
+    from soilspice import fig_energy
     scenario = config.CH4_DIR / "total_scenarios/PH15mm"
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--output", type=Path, default=scenario / "fig_design_cleaning_panel")
     parser.add_argument("--cleaning-figure", type=Path, default=scenario / "fig_cleaning.pdf",
                         help="Explicit cleaning-cost scenario source (default: remaining-life residual credit)")
+    parser.add_argument("--cleaning-output", type=Path, default=scenario / "fig_cleaning_panel",
+                        help="Output stem of the cleaning figure")
     args = parser.parse_args()
-    args.output = args.output.resolve()
     args.cleaning_figure = args.cleaning_figure.resolve()
-    paths = [scenario / "fig_design_levers.pdf", args.cleaning_figure]
-    for path in paths:
+    sources = [(scenario / "fig_design_levers.pdf", "abcd", scenario / "fig_design_panel"),
+               (args.cleaning_figure, "abc", args.cleaning_output.resolve())]
+    maps_csv = scenario / "data/energy_maps.csv"
+    for path in [s[0] for s in sources] + [maps_csv]:
         if not path.is_file():
             parser.error(f"Missing source: {path}")
+    energy = [scenario / "fig_energy_curves", scenario / "fig_energy_loss_maps"]
+    outputs = {o.with_suffix(e) for o in [s[2] for s in sources] + energy for e in (".pdf", ".png")}
     protected = {path: digest(path) for path in config.CH4_DIR.rglob("*")
-                 if path.is_file() and path.suffix in (".csv", ".tex", ".pdf", ".png")
-                 and path not in {args.output.with_suffix(".pdf"), args.output.with_suffix(".png")}}
-    docs, source_letters = zip(*(source_without_letters(path, expected)
-                                for path, expected in zip(paths, ("abcd", "abc"))))
-    available_w = (WIDTH_MM - 2 * MARGIN_MM) * MM
-    available_h = (HEIGHT_MM - 2 * MARGIN_MM - GAP_MM) * MM
-    natural_heights = [available_w * doc[0].rect.height / doc[0].rect.width for doc in docs]
-    fit = min(1., available_h / sum(natural_heights))
-    widths = [available_w * fit] * 2
-    heights = [height * fit for height in natural_heights]
-    y = (HEIGHT_MM * MM - sum(heights) - GAP_MM * MM) / 2
-    result = pymupdf.open()
-    page = result.new_page(width=WIDTH_MM * MM, height=HEIGHT_MM * MM)
-    placements, letter_index = [], 0
-    for doc, letters, width, height, path in zip(docs, source_letters, widths, heights, paths):
-        x = (WIDTH_MM * MM - width) / 2
-        box = pymupdf.Rect(x, y, x + width, y + height)
-        source_rect = doc[0].rect
-        scale = width / source_rect.width
-        page.show_pdf_page(box, doc, 0, keep_proportion=True)
-        for span in letters:
-            position = (x + span["origin"][0] * scale, y + span["origin"][1] * scale)
-            page.insert_text(position, "abcdefg"[letter_index], fontname="hebo", fontsize=LABEL_PT)
-            letter_index += 1
-        placements.append(dict(source=str(path.relative_to(config.REPO_DIR)), sha256=digest(path),
-                               scale=scale, box_pdf_points=list(box)))
-        y += height + GAP_MM * MM
-    result.set_metadata({"title": "Design levers and cleaning — RH = 15 mm/event",
-                         "subject": "Reference economics scenario; existing vector figures, unchanged calculations"})
-    args.output.parent.mkdir(parents=True, exist_ok=True)
-    result.save(args.output.with_suffix(".pdf"), garbage=4, deflate=True)
-    page.get_pixmap(dpi=DPI, alpha=False).save(args.output.with_suffix(".png"))
-    assert not page.get_images(), "The composite PDF must remain entirely vector"
-    labels = [span["text"] for block in page.get_text("dict")["blocks"]
-              for line in block.get("lines", []) for span in line["spans"]
-              if span["text"] in tuple("abcdefg") and "bold" in span["font"].lower()]
-    assert labels == list("abcdefg"), labels
+                 if path.is_file() and path.suffix in (".csv", ".tex", ".pdf", ".png") and path not in outputs}
+    written = set()
+    placements = [compose(path, expected, output, written) for path, expected, output in sources]
+    fig_energy.energy_maps(pd.read_csv(maps_csv), None, neuchatel_zoom=True, split_paths=energy)
     for path, sha in protected.items():
         assert digest(path) == sha, f"Unexpected change to an existing output: {path}"
-    metadata = dict(R_H_mm_event=15, width_mm=WIDTH_MM, height_mm=HEIGHT_MM, png_dpi=DPI,
-                    panels="abcdefg", row_order=["design levers", "cleaning"], vector_pdf=True,
-                    source_figures=placements, label_size_pt=LABEL_PT,
-                    preexisting_exports_unchanged=len(protected),
-                    model_or_simulation_changes=False,
-                    pdf_sha256=digest(args.output.with_suffix(".pdf")),
-                    png_sha256=digest(args.output.with_suffix(".png")))
-    args.output.with_suffix(".json").write_text(json.dumps(metadata, indent=2, ensure_ascii=False) + "\n")
-    for doc in docs:
-        doc.close()
-    result.close()
-    print(f"Saved {args.output}.pdf and .png ({WIDTH_MM:g} × {HEIGHT_MM:g} mm, {DPI} dpi).")
-    print(f"Preserved {len(protected)} existing figures and data files; labels a–g verified.")
+    metadata = dict(R_H_mm_event=15, png_dpi=DPI, vector_pdf=True, label_size_pt=LABEL_PT,
+                    figures=placements + [dict(source=str(maps_csv.relative_to(config.REPO_DIR)),
+                                               output=str(o.relative_to(config.REPO_DIR))) for o in energy],
+                    preexisting_exports_unchanged=len(protected), model_or_simulation_changes=False)
+    (scenario / "fig_economics_split.json").write_text(json.dumps(metadata, indent=2, ensure_ascii=False) + "\n")
+    print(f"Preserved {len(protected)} existing figures and data files.")
 
 
 if __name__ == "__main__":

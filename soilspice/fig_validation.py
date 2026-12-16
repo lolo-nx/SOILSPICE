@@ -149,7 +149,7 @@ def tau_groups(curves):
 
 
 def iv_grid(curves, path, shape="rectangle", *, figsize=(7.2, 3.9), compact_layout=False,
-            panel_letters=True, normalized=False):
+            panel_letters=True, normalized=False, dpi=300):
     with plt.rc_context(STYLE):
         fig, axes = plt.subplots(2, len(ORDER), figsize=figsize, sharex="col", sharey="col")
         for col, name in enumerate(ORDER):
@@ -229,10 +229,10 @@ def iv_grid(curves, path, shape="rectangle", *, figsize=(7.2, 3.9), compact_layo
             # Keep the anchor in figure coordinates when tight PNG/PDF exports
             # temporarily change the canvas bounds.
             fig.legends[0].set_bbox_to_anchor((0.5, -0.085), transform=fig.transFigure)
-        plots.save(fig, path)
+        plots.save(fig, path, dpi=dpi)
 
 
-def errors_grid(df, path, *, figsize=(3.4, 3.6)):
+def errors_grid(df, path, *, figsize=(3.4, 3.6), panel_letters=True, dpi=300):
     groups = [(o, s) for o in ORIENTATIONS for s in SHAPES]
     x, w = np.arange(len(groups)), 0.8 / len(ORDER)
     with plt.rc_context(STYLE):
@@ -250,7 +250,8 @@ def errors_grid(df, path, *, figsize=(3.4, 3.6)):
             ax.tick_params(pad=1.5)
             # Leave the tall first Yingli bar clear in the lower panel.
             label_x = 0.14 if letter == "b" else 0.015
-            ax.text(label_x, 0.97, letter, transform=ax.transAxes, va="top", **LETTER_KW)
+            if panel_letters:
+                ax.text(label_x, 0.97, letter, transform=ax.transAxes, va="top", **LETTER_KW)
         axes[0].set_ylim(0, 3.2)
         ax = axes[-1]
         ax.set_xticks(x)
@@ -264,7 +265,7 @@ def errors_grid(df, path, *, figsize=(3.4, 3.6)):
         fig.legend(handles=handles, loc="upper center", ncol=2, bbox_to_anchor=(0.55, 1.0), frameon=False,
                    handlelength=1.2, handletextpad=0.4, columnspacing=1.2)
         fig.tight_layout(rect=(0, 0, 1, 0.92), h_pad=0.4)
-        plots.save(fig, path)
+        plots.save(fig, path, dpi=dpi)
 
 
 

@@ -1,0 +1,32 @@
+{
+  "R_H_mm_event": 15,
+  "png_dpi": 600,
+  "vector_pdf": true,
+  "label_size_pt": 9.0,
+  "figures": [
+    {
+      "source": "results\\4_economics\\total_scenarios\\PH15mm\\fig_design_levers.pdf",
+      "sha256": "12f4096910d215c3ebb6949c36b987129547220964fb07efa8ca5b0c726cc8e9",
+      "output": "results\\4_economics\\total_scenarios\\PH15mm\\fig_design_panel",
+      "width_mm": 183.0,
+      "height_mm": 85.8
+    },
+    {
+      "source": "results\\4_economics\\total_scenarios\\PH15mm\\fig_cleaning.pdf",
+      "sha256": "19ebe3cf45f79b569fe6c2c6ddba3af1b7408fca3125d9f0b5ea0eec6f353969",
+      "output": "results\\4_economics\\total_scenarios\\PH15mm\\fig_cleaning_panel",
+      "width_mm": 183.0,
+      "height_mm": 85.3
+    },
+    {
+      "source": "results\\4_economics\\total_scenarios\\PH15mm\\data\\energy_maps.csv",
+      "output": "results\\4_economics\\total_scenarios\\PH15mm\\fig_energy_curves"
+    },
+    {
+      "source": "results\\4_economics\\total_scenarios\\PH15mm\\data\\energy_maps.csv",
+      "output": "results\\4_economics\\total_scenarios\\PH15mm\\fig_energy_loss_maps"
+    }
+  ],
+  "preexisting_exports_unchanged": 265,
+  "model_or_simulation_changes": false
+}

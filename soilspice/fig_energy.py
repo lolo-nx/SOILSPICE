@@ -139,16 +139,27 @@ def letter(ax, k, x=None, y=None, inside=True):
 
 
 
-def energy_maps(T, path, *, neuchatel_zoom=False):
-    """Energy curves above the reference maps, using precomputed simulation data."""
+def energy_maps(T, path, *, neuchatel_zoom=False, split_paths=None):
+    """Energy curves above the reference maps, using precomputed simulation data.
+
+    split_paths=(curves_path, maps_path) draws the two rows as two separate figures,
+    each with its own letters a-c; path is then ignored."""
     with plt.rc_context(STYLE):
         T = T.copy()
         T["band"] = 100 * (T.loss - T.loss_u)                    # minus the uniform layer alone (same module)
-        fig = plt.figure(figsize=(7.2, 5.4))
-        gs = fig.add_gridspec(2, 3, height_ratios=[1, 1.25], hspace=0.5, wspace=0.16)
-        axs = np.array([fig.add_subplot(gs[1, 0])] + [None, None])
-        axs[1] = fig.add_subplot(gs[1, 1], sharey=axs[0]); axs[2] = fig.add_subplot(gs[1, 2], sharey=axs[0])
-        bxs = [fig.add_subplot(gs[0, 0])]; bxs += [fig.add_subplot(gs[0, j], sharey=bxs[0]) for j in (1, 2)]
+        if split_paths is None:
+            fig = fig_maps = plt.figure(figsize=(7.2, 5.4))
+            gs = fig.add_gridspec(2, 3, height_ratios=[1, 1.25], hspace=0.5, wspace=0.16)
+            gs_curves, gs_maps, map_letter = [gs[0, j] for j in range(3)], [gs[1, j] for j in range(3)], 3
+        else:
+            fig = plt.figure(figsize=(7.2, 2.75))
+            fig_maps = plt.figure(figsize=(7.2, 3.1))
+            gs_curves = list(fig.add_gridspec(1, 3, wspace=0.16, top=0.80, bottom=0.17))
+            gs_maps = list(fig_maps.add_gridspec(1, 3, wspace=0.16, top=0.74, bottom=0.15))
+            map_letter = 0
+        axs = np.array([fig_maps.add_subplot(gs_maps[0])] + [None, None])
+        axs[1] = fig_maps.add_subplot(gs_maps[1], sharey=axs[0]); axs[2] = fig_maps.add_subplot(gs_maps[2], sharey=axs[0])
+        bxs = [fig.add_subplot(gs_curves[0])]; bxs += [fig.add_subplot(gs_curves[j], sharey=bxs[0]) for j in (1, 2)]
         levels = [0, 0.5, 1, 2, 5, 10, 15, 20, 30, 100]
         cmap = plt.get_cmap("YlOrBr")
         cols = ["#ffffff"] + [cmap(v) for v in np.linspace(0.12, 0.95, len(levels) - 2)]   # white below 0.5 %, as in the paper
@@ -202,7 +213,7 @@ def energy_maps(T, path, *, neuchatel_zoom=False):
                 ax.set_ylabel("Band height $h$ (mm)")
             else:
                 plt.setp(ax.get_yticklabels(), visible=False)
-            letter(ax, k + 3, inside=False)
+            letter(ax, k + map_letter, inside=False)
             # upper row: each module and orientation at the fixed trapped fraction F0
             bx = bxs[k]
             for mname in ORDER:
@@ -238,12 +249,17 @@ def energy_maps(T, path, *, neuchatel_zoom=False):
         hd = [Line2D([], [], color=MODULE_COLOR[mname], lw=1.0, label=module_label(mname)) for mname in ORDER]
         hd += [Line2D([], [], color="0.3", ls="-", label="portrait"), Line2D([], [], color="0.3", ls="--", label="landscape")]
         fig.legend(handles=hd, loc="upper center", ncol=6, bbox_to_anchor=(0.5, 0.99), bbox_transform=fig.transFigure, handlelength=1.4, columnspacing=0.8)
-        cb = fig.colorbar(im, ax=list(axs), orientation="horizontal", location="top", fraction=0.05, pad=0.13, aspect=60,
-                          spacing="uniform", ticks=levels[:-1])
+        cb = fig_maps.colorbar(im, ax=list(axs), orientation="horizontal", location="top", fraction=0.05,
+                               pad=0.13 if split_paths is None else 0.16, aspect=60,
+                               spacing="uniform", ticks=levels[:-1])
         cb.ax.set_xticklabels([f"{v:g}" for v in levels[:-1]])
         cb.set_label("Energy lost due to the band (% per year)", labelpad=2)
         cb.outline.set_linewidth(0.6)
-        save(fig, path)
+        if split_paths is None:
+            save(fig, path)
+        else:
+            save(fig, split_paths[0])
+            save(fig_maps, split_paths[1])
 
 
 def paper_figures(R, T, S, S16, H1, out, data, *, washing_total=REFERENCE_TOTAL):

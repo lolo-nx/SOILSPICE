@@ -2,6 +2,7 @@
 
     MPLBACKEND=Agg python chapters/fig_resilience.py
     MPLBACKEND=Agg python chapters/fig_resilience.py --horizontal-power-only
+    MPLBACKEND=Agg python chapters/fig_resilience.py --vertical-power-only
 """
 import argparse
 import hashlib
@@ -67,11 +68,46 @@ def horizontal_power():
     print(f"Saved {output}.pdf/.png: 16 configuration columns × 8 optical-loss windows; original values preserved.", flush=True)
 
 
+def vertical_power():
+    """Single-column (89 mm) P_an,S table: configurations in rows, windows in columns."""
+    source = config.SWEEP_DIR / "resilience_metrics.csv"
+    output = config.CH2_DIR / "average_power_windows_vertical"
+    targets = (output.with_suffix(".pdf"), output.with_suffix(".png"))
+    protected = {p: digest(p) for p in config.CH2_DIR.rglob("*") if p.is_file()
+                 and p.suffix in (".csv", ".tex", ".pdf", ".png") and p not in targets}
+    metrics = pd.read_csv(source)
+    plotted = F.average_power_windows_vertical(metrics, output)
+    columns = [f"P_an_S_0to{w:g}" for w in resilience.PAN_WINDOWS]
+    keys = ["module", "shape", "orientation"]
+    original = metrics.set_index(keys).loc[plotted.set_index(keys).index, columns]
+    np.testing.assert_array_equal(plotted[columns].to_numpy(), original.to_numpy())
+    width, height = F.VERTICAL_POWER_MM
+    with pymupdf.open(output.with_suffix(".pdf")) as doc:
+        assert len(doc) == 1 and not doc[0].get_images()
+        np.testing.assert_allclose([doc[0].rect.width, doc[0].rect.height],
+                                   [width / 25.4 * 72, height / 25.4 * 72], atol=1e-3)
+    for path, sha in protected.items():
+        assert digest(path) == sha, f"A pre-existing export changed: {path}"
+    report = dict(source=str(source.relative_to(config.REPO_DIR)), source_sha256=digest(source),
+                  width_mm=width, height_mm=height, png_dpi=600, vector_pdf=True,
+                  rows="16 configurations grouped by module", columns_S_ref_percent=list(resilience.PAN_WINDOWS),
+                  colorbar="horizontal, above", configuration_key="2 x 2 legend below with full labels",
+                  all_128_values_match_original=True, physical_metrics_recalculated=False,
+                  preexisting_exports_unchanged=len(protected))
+    (config.SWEEP_DIR / "average_power_windows_vertical.json").write_text(json.dumps(report, indent=2) + "\n")
+    print(f"Saved {output}.pdf/.png ({width:g} × {height:g} mm): 16 configurations × 8 windows; values unchanged.", flush=True)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--horizontal-power-only", action="store_true", help="draw the transposed P_an,S table without M0")
-    if parser.parse_args().horizontal_power_only:
+    parser.add_argument("--vertical-power-only", action="store_true", help="draw the single-column P_an,S table")
+    args = parser.parse_args()
+    if args.horizontal_power_only:
         horizontal_power()
+        return
+    if args.vertical_power_only:
+        vertical_power()
         return
     source = config.SWEEP_DIR / "resilience_metrics.csv"
     output = config.CH2_DIR / "fig_resilience"

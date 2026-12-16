@@ -1,4 +1,4 @@
-"""Integrated regime map and atlas, laid out at their final 183 × 170 mm size."""
+"""Regime response map and regime atlas, drawn as two separate 183 mm wide figures."""
 import matplotlib.patheffects as pe
 import matplotlib.pyplot as plt
 import numpy as np
@@ -11,18 +11,51 @@ from .analysis import REGIME_DI_PCT, REGIME_DV_PCT
 from .fig_simulation import CONFIGS, REGIME_EDGE, REGIME_FILL, SHAPE_MARKER, sel
 from .style import MODULE_COLOR, ORDER, PRETTY, STYLE, TECH
 
-WIDTH_MM, HEIGHT_MM = 183.0, 170.0
+WIDTH_MM = 183.0
+MAP_WIDTH_MM = 89.0
+MAP_HEIGHT_MM, ATLAS_HEIGHT_MM = 94.5, 112.0
 CONTOURS = (5, 15, 35, 45, 60, 80)
 
 
-def _rect(x, y, width, height):
+def _height(fig):
+    return fig.get_figheight() * 25.4
+
+
+def _width(fig):
+    return fig.get_figwidth() * 25.4
+
+
+def _rect(fig, x, y, width, height):
     """Figure rectangle specified in mm, measured from the top-left corner."""
-    return [x / WIDTH_MM, 1 - (y + height) / HEIGHT_MM,
-            width / WIDTH_MM, height / HEIGHT_MM]
+    h = _height(fig)
+    w = _width(fig)
+    return [x / w, 1 - (y + height) / h, width / w, height / h]
 
 
 def _text(fig, x, y, text, **kwargs):
-    return fig.text(x / WIDTH_MM, 1 - y / HEIGHT_MM, text, **kwargs)
+    return fig.text(x / _width(fig), 1 - y / _height(fig), text, **kwargs)
+
+
+def _marker(fig, x, y, shape, orientation):
+    fig.add_artist(Line2D([x / _width(fig)], [1 - y / _height(fig)], transform=fig.transFigure,
+                          ls="none", marker=SHAPE_MARKER[shape], ms=4.3, mew=.65,
+                          mec="0.25", mfc="none" if orientation == "portrait" else "0.25"))
+
+
+def _check_text_inside(fig):
+    fig.canvas.draw()
+    renderer = fig.canvas.get_renderer()
+    text_items = list(fig.texts)
+    for ax in fig.axes:
+        text_items += [*ax.texts, *ax.get_xticklabels(), *ax.get_yticklabels(), ax.xaxis.label, ax.yaxis.label]
+    for legend in fig.legends:
+        text_items += legend.get_texts()
+    for text in text_items:
+        if not text.get_visible() or not text.get_text():
+            continue
+        box = text.get_window_extent(renderer)
+        if box.x0 < 0 or box.y0 < 0 or box.x1 > fig.bbox.width or box.y1 > fig.bbox.height:
+            raise ValueError(f"Text outside regime figure: {text.get_text()}")
 
 
 def _regime_key(ax, states):
@@ -62,31 +95,37 @@ def _regime_key(ax, states):
     return points
 
 
-def _definitions(fig):
-    """Regime colours and all four shape/orientation combinations for panel a."""
-    for regime, title in enumerate(("I, current-limited", "II, voltage-dominated", "III, mixed")):
-        y = 9.5 + 7 * regime
-        left, bottom, width, height = _rect(113, y + .2, 3.3, 3.3)
-        fig.add_artist(Rectangle((left, bottom), width, height, transform=fig.transFigure,
-                                 fc=REGIME_FILL[regime], ec="none", lw=0))
-        _text(fig, 119, y + .2 + 3.3 / 2, title, fontsize=7.5, fontweight="bold", va="center")
-    _text(fig, 113, 30.5, "Band configuration", fontsize=7, fontweight="bold", va="top")
-    for index, (shape, orientation) in enumerate(CONFIGS):
-        x = 114 + 34 * (index % 2)
-        y = 36.5 + 7 * (index // 2)
-        fig.add_artist(Line2D([x / WIDTH_MM], [1 - y / HEIGHT_MM], transform=fig.transFigure,
-                             ls="none", marker=SHAPE_MARKER[shape], ms=4.3, mew=.65,
-                             mec="0.25", mfc="none" if orientation == "portrait" else "0.25"))
-        _text(fig, x + 3, y, f"{shape.capitalize()}, {orientation}", fontsize=6.7, va="center")
+def _definitions(fig, centre_x):
+    """Compact key above the map: regime colours on one row, then module colours (left column)
+    beside the four band configurations (right column)."""
+    regimes = [Rectangle((0, 0), 1, 1, fc=REGIME_FILL[k], ec="none") for k in (0, 1, 2)]
+    modules = [Line2D([], [], color=MODULE_COLOR[name], lw=2.2, solid_capstyle="butt") for name in ORDER]
+    configs = [Line2D([], [], ls="none", marker=SHAPE_MARKER[shape], ms=4, mew=.65, mec="0.25",
+                      mfc="none" if orientation == "portrait" else "0.25")
+               for shape, orientation in CONFIGS]
+    rows = ((regimes, ["I, current-limited", "II, voltage-dominated", "III, mixed"], 3, LEGEND_Y[0]),
+            (modules + configs,
+             [f"{PRETTY[name]} ({TECH[name]})" for name in ORDER]
+             + [f"{s.capitalize()}, {o}" for s, o in CONFIGS], 2, LEGEND_Y[1]))
+    for handles, labels, ncol, y in rows:
+        fig.legend(handles=handles, labels=labels, ncol=ncol, loc="upper center",
+                   bbox_to_anchor=(centre_x / _width(fig), 1 - y / _height(fig)),
+                   bbox_transform=fig.transFigure, fontsize=6.5, frameon=False,
+                   borderpad=0, borderaxespad=0, handlelength=1.3, handleheight=1.0,
+                   handletextpad=.5, columnspacing=2.0, labelspacing=.35)
 
 
-def _contour_key(fig, centre_x):
-    """Centre the line and its complete label together beneath the atlas."""
-    fig.legend(handles=[Line2D([], [], color="0.15", lw=1.1)],
-               labels=[r"Contours: Power loss $\Delta P_{\mathrm{mp}}/P_{\mathrm{mp,clean}}$ [%]"],
-               loc="center", bbox_to_anchor=(centre_x / WIDTH_MM, 1 - 166.5 / HEIGHT_MM),
+def _contour_key(fig, centre_x, y):
+    """One centred row beneath the atlas: the three regime colours, then the power-loss contour line."""
+    handles = [Rectangle((0, 0), 1, 1, fc=REGIME_FILL[k], ec="none") for k in (0, 1, 2)]
+    handles.append(Line2D([], [], color="0.15", lw=1.1))
+    labels = ["I, current-limited", "II, voltage-dominated", "III, mixed",
+              r"Contours: Power loss $\Delta P_{\mathrm{mp}}/P_{\mathrm{mp,clean}}$ [%]"]
+    fig.legend(handles=handles, labels=labels, ncol=len(handles),
+               loc="center", bbox_to_anchor=(centre_x / _width(fig), 1 - y / _height(fig)),
                bbox_transform=fig.transFigure, fontsize=7, frameon=False,
-               borderpad=0, borderaxespad=0, handlelength=2.4, handletextpad=.7)
+               borderpad=0, borderaxespad=0, handlelength=2.0, handleheight=1.1,
+               handletextpad=.6, columnspacing=2.2)
 
 
 def _atlas_cell(ax, sub, last_row, first_column):
@@ -115,34 +154,49 @@ def _atlas_cell(ax, sub, last_row, first_column):
     return int(np.isfinite(grid).sum())
 
 
-def draw(states, path):
-    """Data-first layout: full response map, concise key and self-keying atlas."""
+RESPONSE_BOX = (15, 22, 70, 62)
+LEGEND_Y = (2, 7)
+ATLAS_LAYOUT = dict(left=18.5, top=11, cell_width=38.5, cell_height=20.7, gap_x=2.5, gap_y=2,
+                    title_y=5.5, contour_key_y=108.5)
+
+
+def draw_map(states, path):
+    """Response map of every saved state with the regime and configuration legend."""
+    with plt.rc_context(STYLE):
+        fig = plt.figure(figsize=(MAP_WIDTH_MM / 25.4, MAP_HEIGHT_MM / 25.4))
+        scatter_points = _regime_key(fig.add_axes(_rect(fig, *RESPONSE_BOX)), states)
+        _definitions(fig, RESPONSE_BOX[0] + RESPONSE_BOX[2] / 2)
+        _check_text_inside(fig)
+        plots.save(fig, path, dpi=600, bbox_inches=None)
+    return dict(width_mm=MAP_WIDTH_MM, height_mm=MAP_HEIGHT_MM, png_dpi=600,
+                scatter_points_plotted=scatter_points, scatter_points_clipped=0,
+                scatter_limits_percent=dict(voltage=[-22, 75], current=[-13, 103]),
+                loss_convention="(clean - soiled) / clean; stored changes negated for display",
+                configuration_legend_labels=[f"{s.capitalize()}, {o}" for s, o in CONFIGS],
+                module_legend_labels=[f"{PRETTY[n]} ({TECH[n]})" for n in ORDER],
+                response_map_box_mm=list(RESPONSE_BOX),
+                voltage_boundary_percent=REGIME_DV_PCT, current_tolerance_percent=REGIME_DI_PCT,
+                palette={str(k): REGIME_FILL[k] for k in (0, 1, 2)},
+                source_metrics_recalculated=False)
+
+
+def draw_atlas(states, path):
+    """Regime atlas: module columns, configuration rows and power-loss contours."""
+    L = ATLAS_LAYOUT
+    left, top, cell_width, cell_height = L["left"], L["top"], L["cell_width"], L["cell_height"]
+    gap_x, gap_y = L["gap_x"], L["gap_y"]
     plotted_states = 0
     with plt.rc_context(STYLE):
-        fig = plt.figure(figsize=(WIDTH_MM / 25.4, HEIGHT_MM / 25.4))
-        _text(fig, 3, 6, "a", fontsize=9, fontweight="bold", va="top")
-        response_box = (41, 6, 62, 42.5)
-        scatter_points = _regime_key(fig.add_axes(_rect(*response_box)), states)
-        _definitions(fig)
-
-        _text(fig, 3, 61, "b", fontsize=9, fontweight="bold", va="top")
-        left, top, cell_width, cell_height, gap_x, gap_y = 18.5, 69, 38.5, 20.7, 2.5, 2
-        # Module columns retain the layout of the original standalone atlas.
-        # Colour frames around the single-line names also key the response scatter.
+        fig = plt.figure(figsize=(WIDTH_MM / 25.4, ATLAS_HEIGHT_MM / 25.4))
         for col, name in enumerate(ORDER):
             x = left + col * (cell_width + gap_x)
-            centre = x + cell_width / 2
-            _text(fig, centre, 63.5, f"{PRETTY[name]} ({TECH[name]})", ha="center", va="center",
-                  fontsize=7.5, fontweight="bold",
-                  bbox=dict(boxstyle="square,pad=0.3", facecolor="white",
-                            edgecolor=MODULE_COLOR[name], linewidth=1.0))
+            _text(fig, x + cell_width / 2, L["title_y"], f"{PRETTY[name]} ({TECH[name]})",
+                  ha="center", va="center", fontsize=7.5, fontweight="bold")
             for row, (shape, orientation) in enumerate(CONFIGS):
                 y = top + row * (cell_height + gap_y)
-                ax = fig.add_axes(_rect(x, y, cell_width, cell_height))
+                ax = fig.add_axes(_rect(fig, x, y, cell_width, cell_height))
                 plotted_states += _atlas_cell(ax, sel(states, name, shape, orientation),
                                               row == len(CONFIGS) - 1, col == 0)
-        # Vertical row labels leave room for wider maps. The same open/filled
-        # rectangles and triangles are keyed explicitly beside panel a.
         for row, (shape, orientation) in enumerate(CONFIGS):
             y = top + row * (cell_height + gap_y) + cell_height / 2
             marker_height = 4.3 / 72 * 25.4
@@ -150,59 +204,22 @@ def draw(states, path):
                           f"{shape.capitalize()}\n{orientation.capitalize()}", fontsize=6.7,
                           fontweight="bold", ha="center", va="center", rotation=90, multialignment="center")
             label_height = label.get_window_extent(fig.canvas.get_renderer()).height / fig.dpi * 25.4
-            marker_y = y + label_height / 2 + .5
-            fig.add_artist(Line2D([5.5 / WIDTH_MM], [1 - marker_y / HEIGHT_MM], transform=fig.transFigure,
-                                  ls="none", marker=SHAPE_MARKER[shape], ms=4.3, mew=.65,
-                                  mec="0.25", mfc="none" if orientation == "portrait" else "0.25"))
+            _marker(fig, 5.5, y + label_height / 2 + .5, shape, orientation)
         contour_centre = left + (len(ORDER) * cell_width + (len(ORDER) - 1) * gap_x) / 2
-        _contour_key(fig, contour_centre)
-        fig.canvas.draw()
-        renderer = fig.canvas.get_renderer()
-        assert len(fig.axes[1:]) == 16
-        assert [ax.get_ylabel() for ax in fig.axes[1:]] == [r"$A_{\mathrm{cov}}$ (%)"] * 4 + [""] * 12
-        assert [ax.get_xlabel() for ax in fig.axes[1:]] == ["", "", "", r"$\tau_I$"] * 4
-        assert [bool(ax.get_yticklabels()) for ax in fig.axes[1:]] == [True] * 4 + [False] * 12
-        assert [bool(ax.get_xticklabels()) for ax in fig.axes[1:]] == [False, False, False, True] * 4
-        text_items = list(fig.texts)
-        for ax in fig.axes:
-            text_items += [*ax.texts, *ax.get_xticklabels(), *ax.get_yticklabels(), ax.xaxis.label, ax.yaxis.label]
-        for legend in fig.legends:
-            text_items += legend.get_texts()
-        for text in text_items:
-            if not text.get_visible() or not text.get_text():
-                continue
-            box = text.get_window_extent(renderer)
-            if box.x0 < 0 or box.y0 < 0 or box.x1 > fig.bbox.width or box.y1 > fig.bbox.height:
-                raise ValueError(f"Text outside final regime figure: {text.get_text()}")
+        _contour_key(fig, contour_centre, L["contour_key_y"])
+        assert len(fig.axes) == 16
+        assert [ax.get_ylabel() for ax in fig.axes] == [r"$A_{\mathrm{cov}}$ (%)"] * 4 + [""] * 12
+        assert [ax.get_xlabel() for ax in fig.axes] == ["", "", "", r"$\tau_I$"] * 4
+        _check_text_inside(fig)
         if plotted_states != len(states):
             raise ValueError("The atlas must include every saved state of the four modules")
         plots.save(fig, path, dpi=600, bbox_inches=None)
-    return dict(width_mm=WIDTH_MM, height_mm=HEIGHT_MM, png_dpi=600,
+    return dict(width_mm=WIDTH_MM, height_mm=ATLAS_HEIGHT_MM, png_dpi=600,
                 atlas_panels=16, saved_states_plotted=plotted_states,
-                header="full simulation scatter with regime names and explicit configuration legend",
-                scatter_points_plotted=scatter_points, scatter_points_clipped=0,
-                scatter_limits_percent=dict(voltage=[-22, 75], current=[-13, 103]),
-                loss_convention="(clean - soiled) / clean; stored changes negated for display",
                 atlas_column_modules=list(ORDER),
                 atlas_row_configurations=[dict(shape=s, orientation=o) for s, o in CONFIGS],
-                point_symbol_key="open/filled rectangles and triangles in panel a legend and atlas row labels",
-                configuration_legend_labels=[f"{s.capitalize()}, {o}" for s, o in CONFIGS],
-                atlas_row_label_rotation_degrees=90,
-                classification_formulas_in_legend=False,
-                regime_numerals_in_scatter=False,
-                module_colour_key="coloured frames around single-line module and technology labels",
-                atlas_configuration_symbols="inline with vertical row labels",
-                panel_b_label_y_mm=61,
-                coverage_labels_on_first_column_only=True,
-                tau_labels_on_bottom_panel_of_each_column=True,
-                atlas_tick_labels="left column and bottom row only",
-                atlas_cell_size_mm=[cell_width, cell_height],
-                atlas_gaps_mm=[gap_x, gap_y],
-                response_map_box_mm=list(response_box),
-                module_and_technology_font=dict(size_pt=7.5, weight="bold"),
-                contour_key_font_pt=7,
-                section_titles_removed=True, contour_key="centred below panel b",
-                contour_key_y_mm=166.5, contour_key_centre_x_mm=contour_centre,
-                voltage_boundary_percent=REGIME_DV_PCT, current_tolerance_percent=REGIME_DI_PCT,
+                atlas_cell_size_mm=[cell_width, cell_height], atlas_gaps_mm=[gap_x, gap_y],
+                contour_levels_percent=list(CONTOURS),
+                contour_key_y_mm=L["contour_key_y"], contour_key_centre_x_mm=contour_centre,
                 palette={str(k): REGIME_FILL[k] for k in (0, 1, 2)},
                 source_metrics_recalculated=False)

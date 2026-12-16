@@ -50,19 +50,25 @@ MODULE_H = 10.0
 XLIM = (-1.3, MODULE_W + 1.3)
 YLIM = (-2.1, MODULE_H + 1.7)
 
+# Sizes of the drawing elements. The defaults suit the large 14-inch layouts;
+# draw_column() overrides them temporarily for the printed single-column size.
+SIZES = dict(dot_ms=3.6, arrow=0.22, diode=0.42, diode_lw=1.1, diode_bar_lw=1.6,
+             sign_fs=17, name_fs=12.5, label_fs=17)
+
 
 # --------------------------------------------------------------- helpers
-def wire(ax, xs, ys, lw=WIRE_LW):
-    ax.plot(xs, ys, color=RED, lw=lw, solid_capstyle="butt",
+def wire(ax, xs, ys, lw=None):
+    ax.plot(xs, ys, color=RED, lw=WIRE_LW if lw is None else lw, solid_capstyle="butt",
             solid_joinstyle="miter", zorder=3)
 
 
 def dot(ax, x, y):
-    ax.plot(x, y, "o", color=RED, ms=3.6, zorder=4)
+    ax.plot(x, y, "o", color=RED, ms=SIZES["dot_ms"], zorder=4)
 
 
-def arrow(ax, x, y, up, size=0.22):
+def arrow(ax, x, y, up, size=None):
     """Current-direction arrowhead centred at (x, y)."""
+    size = SIZES["arrow"] if size is None else size
     s = size if up else -size
     ax.add_patch(Polygon([(x - abs(s) * 0.55, y - s / 2),
                           (x + abs(s) * 0.55, y - s / 2),
@@ -70,14 +76,15 @@ def arrow(ax, x, y, up, size=0.22):
                          closed=True, facecolor=RED, edgecolor=RED, zorder=4))
 
 
-def diode(ax, x, y, s=0.42):
+def diode(ax, x, y, s=None):
     """Horizontal diode, cathode (bar) on the left, i.e. towards '+'."""
+    s = SIZES["diode"] if s is None else s
     ax.add_patch(Polygon([(x + s / 2, y - s / 2.3), (x + s / 2, y + s / 2.3),
                           (x - s / 2, y)],
                          closed=True, facecolor="white", edgecolor=BLACK,
-                         lw=1.1, zorder=5))
+                         lw=SIZES["diode_lw"], zorder=5))
     ax.plot([x - s / 2, x - s / 2], [y - s / 2.3, y + s / 2.3],
-            color=BLACK, lw=1.6, zorder=5)
+            color=BLACK, lw=SIZES["diode_bar_lw"], zorder=5)
 
 
 def cells(ax, ncols, nrows, dx, dy, y0):
@@ -108,9 +115,9 @@ def diode_row(ax, taps, y):
     for t in taps:
         dot(ax, t, y)
     ax.text(taps[0] - 0.9, y, "+", ha="right", va="center",
-            fontsize=17, fontweight="bold", color=BLACK)
+            fontsize=SIZES["sign_fs"], fontweight="bold", color=BLACK)
     ax.text(taps[-1] + 0.9, y, "−", ha="left", va="center",
-            fontsize=17, fontweight="bold", color=BLACK)
+            fontsize=SIZES["sign_fs"], fontweight="bold", color=BLACK)
 
 
 def finish(ax, label, name):
@@ -119,9 +126,9 @@ def finish(ax, label, name):
     ax.set_aspect("equal")
     ax.axis("off")
     ax.text(MODULE_W / 2 + 0.3, -0.85, name, ha="center", va="top",
-            multialignment="center", fontsize=12.5, fontweight="bold",
+            multialignment="center", fontsize=SIZES["name_fs"], fontweight="bold",
             linespacing=1.3)
-    ax.text(0.1, -0.75, label, ha="center", va="top", fontsize=17,
+    ax.text(0.1, -0.75, label, ha="center", va="top", fontsize=SIZES["label_fs"],
             fontweight="bold")
 
 
@@ -284,3 +291,88 @@ def draw(path, include_matrix=False, *, text_scale=1.0, panel_labels=True, title
     fig.savefig(path.with_suffix(".png"), dpi=200, bbox_inches="tight", facecolor="white")
     plt.close(fig)
     print(f"  saved {path.with_suffix('.pdf')}")
+
+
+# -------------------------------------------------- single-column figure
+COLUMN_SIZES = dict(dot_ms=1.6, arrow=0.34, diode=0.62, diode_lw=0.5, diode_bar_lw=0.7,
+                    sign_fs=7, name_fs=7, label_fs=8)
+COLUMN_WIRE_LW = 0.6     # pt; red wiring stays visible in print
+
+
+def draw_column(path, *, width_mm=89.0, scale_mm=3.15, png_dpi=1000, layout="row"):
+    """Layouts A, B and C at the printed single-column size: side by side (layout="row"),
+    or A and B above C (layout="2+1", scale_mm=2.55).
+
+    Every size is in real units: text 7 pt (A/B/C 8 pt bold, + and − 7 pt bold),
+    wires 0.6 pt, diode outlines >= 0.5 pt. Writes a vector PDF and a 1000 dpi PNG.
+    Returns the figure size in mm.
+    """
+    global WIRE_LW
+    xlim, ylim = (-1.4, MODULE_W + 1.4), (-0.55, MODULE_H + 1.4)
+    ax_w = (xlim[1] - xlim[0]) * scale_mm
+    ax_h = (ylim[1] - ylim[0]) * scale_mm
+    title_h, margin, row_gap = 7.0, 1.0, 1.5
+    if layout == "row":
+        centres = [(width_mm * (2 * k + 1) / 6, 0) for k in range(3)]
+    else:
+        centres = [(width_mm / 4, 0), (3 * width_mm / 4, 0), (width_mm / 2, 1)]
+    n_rows = 1 + max(row for _, row in centres)
+    height_mm = 2 * margin + n_rows * (ax_h + title_h) + (n_rows - 1) * row_gap
+    names = ["Full-cell module\n(standard)", "Full-cell module\n(unbalanced substrings)",
+             "Half-cell module\n(butterfly design)"]
+    saved_sizes, saved_lw = dict(SIZES), WIRE_LW
+    SIZES.update(COLUMN_SIZES)
+    WIRE_LW = COLUMN_WIRE_LW
+    try:
+        with plt.rc_context({"font.family": "sans-serif",
+                             "font.sans-serif": ["Arial", "Helvetica", "DejaVu Sans"],
+                             "pdf.fonttype": 42}):
+            fig = plt.figure(figsize=(width_mm / 25.4, height_mm / 25.4))
+            axes = []
+            for cx, row in centres:
+                top = margin + row * (ax_h + title_h + row_gap)
+                axes.append(fig.add_axes([(cx - ax_w / 2) / width_mm, 1 - (top + ax_h) / height_mm,
+                                          ax_w / width_mm, ax_h / height_mm]))
+            full_cell(axes[0], [2, 2, 2], "A", names[0])
+            full_cell(axes[1], [2, 4, 2], "B", names[1], rows=12)
+            half_cell(axes[2], [2, 2, 2], "C", names[2])
+            renderer = fig.canvas.get_renderer()
+            for ax, label, name, (cx, row) in zip(axes, "ABC", names, centres):
+                ax.set_xlim(*xlim)
+                ax.set_ylim(*ylim)
+                for text in list(ax.texts):
+                    if text.get_text() in (label, name):
+                        text.remove()
+                top = margin + row * (ax_h + title_h + row_gap) + ax_h + 1.0
+                first, second = name.split("\n")
+                line_mm = SIZES["name_fs"] * 1.2 / 72 * 25.4
+                y1 = 1 - (top + line_mm / 2) / height_mm
+                head = fig.text(cx / width_mm, y1, first, ha="center", va="center",
+                                fontsize=SIZES["name_fs"])
+                fig.text(cx / width_mm, 1 - (top + 1.5 * line_mm) / height_mm, second,
+                         ha="center", va="center", fontsize=SIZES["name_fs"])
+                # The bold letter sits just before the first line of its title.
+                box = head.get_window_extent(renderer).transformed(fig.transFigure.inverted())
+                fig.text(box.x0 - 1.0 / width_mm, y1, label, ha="right", va="center",
+                         fontsize=SIZES["label_fs"], fontweight="bold")
+            fig.canvas.draw()
+            boxes = [t.get_window_extent(renderer) for t in fig.texts]
+            for i, a in enumerate(boxes):
+                for b in boxes[i + 1:]:
+                    if a.overlaps(b) and abs(a.y0 - b.y0) < 1:
+                        raise ValueError("Titles of neighbouring layouts overlap")
+            for text in fig.texts + [t for ax in axes for t in ax.texts]:
+                bbox = text.get_window_extent(renderer)
+                if bbox.x0 < 0 or bbox.y0 < 0 or bbox.x1 > fig.bbox.width or bbox.y1 > fig.bbox.height:
+                    raise ValueError(f"Text outside the figure: {text.get_text()}")
+            path = Path(path)
+            path.parent.mkdir(parents=True, exist_ok=True)
+            fig.savefig(path.with_suffix(".pdf"), facecolor="white")
+            fig.savefig(path.with_suffix(".png"), dpi=png_dpi, facecolor="white")
+            plt.close(fig)
+    finally:
+        SIZES.clear()
+        SIZES.update(saved_sizes)
+        WIRE_LW = saved_lw
+    print(f"  saved {path.with_suffix('.pdf')} ({width_mm:g} × {height_mm:.1f} mm)")
+    return width_mm, height_mm

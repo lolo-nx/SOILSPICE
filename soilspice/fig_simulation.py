@@ -318,7 +318,7 @@ def average_power_windows_horizontal(metrics, path, windows=resilience.PAN_WINDO
         ax.set_xticks([])
         ax.set_yticks(range(len(windows)))
         ax.set_yticklabels([f"{w:g}" for w in windows])
-        ax.set_ylabel(r"Window $[0,S_{\mathrm{ref}}]$, $S_{\mathrm{ref}}$ [%]", labelpad=6)
+        ax.set_ylabel(r"$S_{\mathrm{ref}}$ (%)", labelpad=6)
         ax.tick_params(length=0, pad=4)
         ax.spines["top"].set_visible(True)
         ax.spines["right"].set_visible(True)
@@ -344,7 +344,7 @@ def average_power_windows_horizontal(metrics, path, windows=resilience.PAN_WINDO
         cb.solids.set_edgecolor("face")
         cb.ax.yaxis.set_ticks_position("right")
         cb.ax.yaxis.set_label_position("right")
-        cb.set_label(r"$P_{\mathrm{an},S}$ [–]", labelpad=4)
+        cb.set_label(r"$P_{\mathrm{an},S}$", labelpad=4)
         cb.ax.tick_params(labelsize=6.5, length=2, pad=2)
         cb.outline.set_linewidth(.5)
         np.testing.assert_array_equal(np.asarray(im.get_array()).reshape(values.shape), values)
@@ -741,10 +741,10 @@ def optical_loss_grid(sweep, path, names=ORDER, show_pan=False):
             ax.set(xlim=(-0.3, s_max * 1.04), ylim=(-5, 105))
             ax.set_xticks(np.arange(0, s_max + 0.1, 2))
             ax.set_yticks(np.arange(0, 101, 20))
-        fig.supxlabel(r"Optical loss $S = A_\mathrm{cov}(1-\tau_I)$ [%]",
+        fig.supxlabel(r"Optical loss $S = A_\mathrm{cov}(1-\tau_I)$ (%)",
                       x=0.54, y=0.01, fontsize=7)
         # Shared axis labels for the four panels.
-        fig.supylabel(r"Power loss $\Delta P_{mp}/P_{mp,\mathrm{clean}}$ (%)", x=0.015, y=0.465, fontsize=7)
+        fig.supylabel(r"Power loss $P_{\mathrm{loss}}$ (%)", x=0.015, y=0.465, fontsize=7)
         handles, labels = axes[0, 0].get_legend_handles_labels()
         handles.append(plt.Line2D([], [], color="0.35", lw=0.9, ls="--"))
         labels.append("Optical loss assumption")

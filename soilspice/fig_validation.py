@@ -289,6 +289,6 @@ def model_hierarchy(me, path, *, figsize=(3.5, 3.0)):
             hd.append(Line2D([], [], ls="none", marker=mk, ms=4, color="0.3", mfc=fc or "0.3",
                              label=f"{lab}: RMSE {np.sqrt((e ** 2).mean()):.1f} pp"))
         ax.set_xlim(0, 50); ax.set_ylim(0, 55)
-        ax.set_xlabel("Measured loss of $P_{mp}$ (%)"); ax.set_ylabel("Predicted loss of $P_{mp}$ (%)")
+        ax.set_xlabel(r"Measured $P_{\mathrm{loss}}$ (%)"); ax.set_ylabel(r"Predicted $P_{\mathrm{loss}}$ (%)")
         ax.legend(handles=hd, loc="upper left", handletextpad=0.2, fontsize=6)
         save(fig, path)

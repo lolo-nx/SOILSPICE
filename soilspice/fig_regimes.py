@@ -83,8 +83,8 @@ def _regime_key(ax, states):
             np.testing.assert_array_equal(line.get_ydata(), y)
             points += len(sub)
     ax.set(xlim=(x0, x1), ylim=(y0, y1),
-           xlabel=r"Voltage loss $\Delta V_{\mathrm{mp}}/V_{\mathrm{mp,clean}}$ [%]",
-           ylabel=r"Current loss $\Delta I_{\mathrm{mp}}/I_{\mathrm{mp,clean}}$ [%]")
+           xlabel=r"$V_{\mathrm{loss}}$ (%)",
+           ylabel=r"$I_{\mathrm{loss}}$ (%)")
     ax.set_xticks([-20, 0, 20, 40, 60])
     ax.set_yticks([0, 20, 40, 60, 80, 100])
     ax.tick_params(pad=2, labelsize=6.3, length=2.5)
@@ -120,7 +120,7 @@ def _contour_key(fig, centre_x, y):
     handles = [Rectangle((0, 0), 1, 1, fc=REGIME_FILL[k], ec="none") for k in (0, 1, 2)]
     handles.append(Line2D([], [], color="0.15", lw=1.1))
     labels = ["I, current-limited", "II, voltage-dominated", "III, mixed",
-              r"Contours: Power loss $\Delta P_{\mathrm{mp}}/P_{\mathrm{mp,clean}}$ [%]"]
+              r"Contours: $P_{\mathrm{loss}}$ (%)"]
     fig.legend(handles=handles, labels=labels, ncol=len(handles),
                loc="center", bbox_to_anchor=(centre_x / _width(fig), 1 - y / _height(fig)),
                bbox_transform=fig.transFigure, fontsize=7, frameon=False,

@@ -54,7 +54,7 @@
   "source_metrics_recalculated": false,
   "source": "results\\2_simulation\\data\\resilience_states.csv",
   "source_sha256": "6bbd2ee9404f9b991750fce98f28a6d08325b0e89b1cc6fbe607acd5ca463fa6",
-  "preexisting_exports_unchanged": 101,
-  "pdf_sha256": "e12822bb3bc5f9dd780aa39bf04730d5949059e4fa6d2b6a057088aeea3f47f2",
-  "png_sha256": "4025e294861088f8c7fcc828e459e4ae0ce4efeb0389382c2885fe938776e0a6"
+  "preexisting_exports_unchanged": 103,
+  "pdf_sha256": "6120ed855bc3a4527dc8a1e2e9f8b737ce3dcf4b752c37ab84965f00afae834f",
+  "png_sha256": "902b0ddea4661a62082466fdbc3e941a4716887b47562dee89a197f7fb9ca38b"
 }

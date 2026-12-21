@@ -5,6 +5,8 @@ Writes to results/1_validation/ (PDF vector and PNG at 600 dpi), without panel l
 - fig_validation_iv:     rectangle I-V curves, measured against SPICE (full width, 183 mm).
 - fig_validation_errors: nRMSE and nMBE of the curves per module and configuration (single column).
 - fig_validation_models: predicted against measured P_mp loss, optical assumption and SPICE (single column).
+- fig_SI_pv_regimes:     SunPower in landscape, P-V curves measured against SPICE for a rectangular and a
+                         triangular band at every measured tau_I (183 x 74 mm, Supplementary Information).
 Each figure is redrawn from saved results; nothing is recalculated.
 """
 import argparse
@@ -42,7 +44,9 @@ def main():
                                figsize=(3.4, 2.8), panel_letters=False, dpi=600)
     fig_validation.model_hierarchy(pd.read_csv(inputs["models"]), out / "fig_validation_models",
                                    figsize=(3.5, 2.8))
-    for name in ("fig_validation_iv", "fig_validation_errors", "fig_validation_models"):
+    regimes = fig_validation.pv_regimes(out / "fig_SI_pv_regimes")
+    print("  regime of each measured curve (fig_SI_pv_regimes):", regimes)
+    for name in ("fig_validation_iv", "fig_validation_errors", "fig_validation_models", "fig_SI_pv_regimes"):
         w, h = size_mm(out / f"{name}.pdf")
         print(f"  {name}.pdf: {w} × {h} mm")
 

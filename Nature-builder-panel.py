@@ -4,7 +4,7 @@ Run from the repository: python Nature-builder-panel.py
 By default writes three separate figures to results/1_validation/,
 each as a PDF (source vectors retained) and a 600 dpi PNG, without panel letters:
 - fig_soiling_photos:        the two soiling photographs side by side.
-- fig_electrical_layouts:    electrical layouts A, B and C side by side, single column (89 × 47 mm, PNG 1000 dpi).
+- fig_electrical_layouts:    electrical layouts a, b and c side by side (190 × 92.7 mm, PNG 1000 dpi).
 - fig_simulation_framework:  the simulation framework.
 Use --combined for the previous single 183 × 148 mm three-panel figure,
 --without-photos for the legacy 183 × 170 mm two-panel layout,
@@ -189,7 +189,7 @@ def main():
         if not args.photos.is_file():
             parser.error(f"Photographs not found: {args.photos}")
         fig_soiling.draw_photos(args.photos, out / "fig_soiling_photos")
-        schematics.draw_column(out / "fig_electrical_layouts")
+        schematics.draw_column(out / "fig_electrical_layouts", width_mm=190.0, scale_mm=7.0)
         standalone_framework(framework_panel, out / "fig_simulation_framework")
         return
 

@@ -71,7 +71,7 @@ without retouching by `soilspice/fig_soiling.py` in the combined figure.
 `python Nature-builder-panel.py` creates three separate figures in `results/1_validation/`
 (PDF, vectors retained; PNG 600 dpi; no panel letters):
 `fig_soiling_photos` (183 × 71 mm), the arched and rectangular dust-band photographs side by side;
-`fig_electrical_layouts` (89 × 47 mm, single column, PNG 1000 dpi), electrical layouts A, B and C side by side
+`fig_electrical_layouts` (190 × 92.7 mm, PNG 1000 dpi), electrical layouts a, b and c side by side
 (text 7 pt, letters 8 pt bold, wires 0.6 pt; without matrix panel E); and
 `fig_simulation_framework` (183 × 65 mm), the simulation framework.
 The original annotated photographs are clipped from `data/figure_assets/Soiling-images.png`;

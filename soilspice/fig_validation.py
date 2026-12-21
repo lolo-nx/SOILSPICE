@@ -9,7 +9,7 @@ from matplotlib.patches import Polygon, Rectangle
 from matplotlib.ticker import MaxNLocator, MultipleLocator
 from matplotlib.transforms import Bbox
 
-from . import experiments, geometry, modules, plots, schematics, validation
+from . import config, experiments, geometry, modules, plots, schematics, validation
 from .style import LETTER_KW, MODULE_COLOR, ORDER, ORIENTATIONS, STYLE, letter_inside, module_label, save
 
 SHAPES = ("rectangle", "triangle")
@@ -292,3 +292,84 @@ def model_hierarchy(me, path, *, figsize=(3.5, 3.0)):
         ax.set_xlabel(r"Measured $P_{\mathrm{loss}}$ (%)"); ax.set_ylabel(r"Predicted $P_{\mathrm{loss}}$ (%)")
         ax.legend(handles=hd, loc="upper left", handletextpad=0.2, fontsize=6)
         save(fig, path)
+
+
+PV_REGIME_MM = (183.0, 74.0)
+
+
+def pv_regimes(path, module_name="SUNPOWER", orientation="landscape", png_dpi=600):
+    """P-V curves, measured against SPICE, of one module with a rectangular (a) and a
+    triangular (b) band, for every measured tau_I. The global MPP of each SPICE curve is
+    marked, and each tau_I is labelled with the regime of its measured curve (the
+    classification of the paper, from the change of Vmp and Imp)."""
+    from .analysis import regime
+    roman = {0: "I", 1: "II", 2: "III"}
+    W, H = PV_REGIME_MM
+    box = lambda x, y, w, h: [x / W, 1 - (y + h) / H, w / W, h / H]       # mm from the top-left
+    report = {}
+    with plt.rc_context(STYLE):
+        fig = plt.figure(figsize=(W / 25.4, H / 25.4))
+        axes = [fig.add_axes(box(17, 15, 74, 48)), fig.add_axes(box(104, 15, 74, 48))]
+        for ax, shape, letter in zip(axes, SHAPES, "ab"):
+            d = pd.read_csv(config.CH1_DIR / "data" / f"iv_grid_{shape}.csv")
+            d = d[(d["module"] == module_name) & (d["orientation"] == orientation)]
+            mpp = {}
+            for (tau, src), g in d.groupby(["tau_I", "source"]):
+                g = g.sort_values("V")
+                p = g["V"] * g["I"]
+                k = p.idxmax()
+                mpp[(tau, src)] = (g.loc[k, "V"], g.loc[k, "I"], p[k])
+            for tau in sorted(d["tau_I"].unique(), reverse=True):
+                color, marker = iv_tau_style(tau)
+                exp = d[(d["tau_I"] == tau) & (d["source"] == "EXP")].sort_values("V")
+                sim = d[(d["tau_I"] == tau) & (d["source"] == "SPICE")].sort_values("V")
+                ax.plot(exp["V"], exp["V"] * exp["I"], ls="none", marker=marker, ms=2.4, mew=0,
+                        markevery=0.03, color=color, zorder=3)
+                ax.plot(sim["V"], sim["V"] * sim["I"], ls="--", lw=1.0, color=color, zorder=4)
+                v, _, p = mpp[(tau, "SPICE")]
+                ax.plot(v, p + 12, ls="none", marker="v", ms=3.6, color="black", zorder=5)
+                if tau < 1:
+                    ve, ie, _ = mpp[(tau, "EXP")]
+                    v0, i0, _ = mpp[(1.0, "EXP")]
+                    reg = regime(100 * (ve / v0 - 1), 100 * (ie / i0 - 1))
+                    report[f"{shape}, tau_I={tau:.2f}"] = roman[int(reg)]
+            ax.set(xlim=(0, 72), ylim=(0, 375))
+            ax.xaxis.set_major_locator(MultipleLocator(10))
+            ax.yaxis.set_major_locator(MultipleLocator(100))
+            ax.tick_params(pad=1.5, labelsize=7)
+            ax.set_xlabel("Voltage (V)", fontsize=7, labelpad=1.5)
+            ax.set_ylabel("Power (W)" if letter == "a" else "", fontsize=7, labelpad=2)
+            ax.text(-0.13, 1.04, letter, transform=ax.transAxes,
+                    fontsize=8, fontweight="bold", va="bottom")
+            ax.text(0.0, 1.04, f"{shape.capitalize()} band, {orientation}", transform=ax.transAxes,
+                    fontsize=7, va="bottom", ha="left")
+            inset = ax.inset_axes((0.03, 0.50, 0.30, 0.46))
+            mini_schematic(inset, modules.get(module_name), shape, orientation)
+            # tau_I = 0: name the bypass peak and what lies above it
+            v, _, p = mpp[(0.0, "SPICE")]
+            ax.annotate("bypass peak\n(global MPP)", xy=(v, p + 22), xytext=(v - 9, p + 75),
+                        fontsize=6, ha="center", va="bottom", arrowprops=dict(arrowstyle="-", lw=0.5, color="0.3"))
+            sim0 = d[(d["tau_I"] == 0.0) & (d["source"] == "SPICE")].sort_values("V")
+            if shape == "rectangle":
+                hv = sim0[sim0["V"] > 55]
+                k = (hv["V"] * hv["I"]).idxmax()
+                ax.annotate("second maximum", xy=(hv.loc[k, "V"], hv.loc[k, "V"] * hv.loc[k, "I"] - 8),
+                            xytext=(57, 95), fontsize=6, ha="center", va="top",
+                            arrowprops=dict(arrowstyle="-", lw=0.5, color="0.3"))
+            else:
+                ax.annotate("plateau, no\nsecond maximum", xy=(56, 218), xytext=(57, 95), fontsize=6,
+                            ha="center", va="top", arrowprops=dict(arrowstyle="-", lw=0.5, color="0.3"))
+        taus = sorted(d["tau_I"].unique(), reverse=True)
+        regs = {tau: sorted({report[f"{s}, tau_I={tau:.2f}"] for s in SHAPES}) for tau in taus if tau < 1}
+        handles = [Line2D([], [], color=iv_tau_style(t)[0], marker=iv_tau_style(t)[1], ms=4, ls="none",
+                          label=rf"$\tau_I$ = {t:.2f}" + ("" if t == 1 else f" (regime {'/'.join(regs[t])})"))
+                   for t in taus]
+        handles += [Line2D([], [], color="0.3", marker="o", ms=3, ls="none", label="Measured"),
+                    Line2D([], [], color="0.3", ls="--", lw=1.0, label="SPICE"),
+                    Line2D([], [], color="black", marker="v", ms=3.6, ls="none", label="Global MPP (SPICE)")]
+        fig.legend(handles=handles, loc="center", ncol=4, bbox_to_anchor=(0.5, 1 - 5.5 / H),
+                   frameon=False, fontsize=6.5, handletextpad=0.3, columnspacing=1.2)
+        fig.savefig(path.with_suffix(".pdf"))
+        fig.savefig(path.with_suffix(".png"), dpi=png_dpi)
+        plt.close(fig)
+    return report

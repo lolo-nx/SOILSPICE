@@ -353,7 +353,7 @@ def draw_column(path, *, width_mm=89.0, scale_mm=3.15, png_dpi=1000, layout="row
                          ha="center", va="center", fontsize=SIZES["name_fs"])
                 # The bold letter sits just before the first line of its title.
                 box = head.get_window_extent(renderer).transformed(fig.transFigure.inverted())
-                fig.text(box.x0 - 1.0 / width_mm, y1, label, ha="right", va="center",
+                fig.text(box.x0 - 1.0 / width_mm, y1, label.lower(), ha="right", va="center",
                          fontsize=SIZES["label_fs"], fontweight="bold")
             fig.canvas.draw()
             boxes = [t.get_window_extent(renderer) for t in fig.texts]
